@@ -1,16 +1,13 @@
-// serve.ts — a tiny static server for playing Lantern Deep locally:
-//   node serve.ts [--port 8080]
-// Serves game/ only, refuses paths outside it, standard library only.
+// Tiny static server for playing Lantern Deep locally: `node serve.ts`
+// then open http://localhost:8080. Serves only files under game/.
 import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(fileURLToPath(new URL('./game', import.meta.url)));
-const args = process.argv.slice(2);
-const portAt = args.indexOf('--port');
-const asked = portAt === -1 ? 8080 : Number(args[portAt + 1]);
-const port = Number.isInteger(asked) && asked > 0 && asked < 65536 ? asked : 8080;
+const portArg = process.argv.indexOf('--port');
+const port = portArg >= 0 ? Number(process.argv[portArg + 1]) || 8080 : 8080;
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -24,10 +21,9 @@ const MIME: Record<string, string> = {
 };
 
 createServer((request, response) => {
-  const url = new URL(request.url ?? '/', 'http://localhost');
   let pathname: string;
   try {
-    pathname = decodeURIComponent(url.pathname);
+    pathname = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname);
   } catch {
     response.writeHead(400).end('bad request');
     return;
@@ -38,18 +34,21 @@ createServer((request, response) => {
     response.writeHead(403).end('forbidden');
     return;
   }
+  let size: number;
   try {
     const stats = statSync(file);
     if (!stats.isFile()) throw new Error('not a file');
-    response.writeHead(200, {
-      'content-type': MIME[extname(file)] ?? 'application/octet-stream',
-      'content-length': stats.size,
-      'cache-control': 'no-store',
-    });
-    createReadStream(file).pipe(response);
+    size = stats.size;
   } catch {
     response.writeHead(404).end('not found');
+    return;
   }
-}).listen(port, () => {
-  console.log(`Lantern Deep at http://localhost:${port}/  (Ctrl+C to stop)`);
+  response.writeHead(200, {
+    'content-type': MIME[extname(file).toLowerCase()] ?? 'application/octet-stream',
+    'content-length': size,
+    'cache-control': 'no-store',
+  });
+  createReadStream(file).pipe(response);
+}).listen(port, '127.0.0.1', () => {
+  console.log(`Lantern Deep is on http://localhost:${port}`);
 });

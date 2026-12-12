@@ -1,19 +1,26 @@
-// main.ts — Lantern Deep's hand-in entrypoint. It copies game/ and
-// screenshots/ into the output directory (/output in the grader,
-// $MAKEFUN_OUTPUT_DIR locally) and writes dossier.json with the kit's
-// buildDossier library, used exactly as shipped in vendor/.
+// Lantern Deep hand-in program (Node 22+, standard library only).
+// Copies the static game in game/ and the screenshots in screenshots/ to
+// the output directory (/output in the grader, MAKEFUN_OUTPUT_DIR locally)
+// and writes dossier.json there with the vendored make.fun library, so the
+// judge reads the same summary this program produced.
 //
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildDossier, DossierError, type DossierCaps } from './vendor/makefun-game.ts';
+import { buildDossier, type DossierCaps } from './vendor/makefun-game.ts';
 
-const repoRoot = fileURLToPath(new URL('.', import.meta.url));
-const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const here = fileURLToPath(new URL('.', import.meta.url));
+const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
-// The scorer's caps for this competition, mirrored so a local run refuses
-// exactly what the grader would refuse.
+mkdirSync(out, { recursive: true });
+cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
+mkdirSync(join(out, 'screenshots'), { recursive: true });
+if (existsSync(join(here, 'screenshots'))) {
+  cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+}
+
 const caps: DossierCaps = {
   text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
@@ -22,22 +29,10 @@ const caps: DossierCaps = {
   game_path_max_bytes: 1000,
 };
 
-function handIn(): void {
-  for (const part of ['game', 'screenshots']) {
-    const from = join(repoRoot, part);
-    if (!existsSync(from)) throw new Error(`${part}/ is missing from the repository`);
-    cpSync(from, join(outDir, part), { recursive: true });
-  }
-  const dossier = buildDossier(outDir, caps);
-  writeFileSync(join(outDir, 'dossier.json'), dossier);
-  console.log(`Lantern Deep handed in: game/, screenshots/ and dossier.json (${dossier.length} bytes) in ${outDir}`);
-}
-
-mkdirSync(outDir, { recursive: true });
 try {
-  handIn();
+  writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
+  console.log('Lantern Deep handed in: game/, screenshots/ and dossier.json are in ' + out);
 } catch (err) {
-  if (err instanceof DossierError) console.error(`dossier refused: ${err.message}`);
-  else console.error(err instanceof Error ? err.message : String(err));
-  process.exit(1);
+  console.error('main.ts: no dossier.json written: ' + (err instanceof Error ? err.message : String(err)));
+  process.exitCode = 1;
 }

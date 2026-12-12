@@ -3,15 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lantern Deep — a maze of oil, embers and sentinels</title>
+<title>Lantern Deep — eight mazes by lantern light</title>
+<meta name="description" content="Descend eight procedural mazes with a dying lantern. Find the brass key, dodge the sentinels, gather embers, and reach the stairs before the oil runs out.">
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #071018; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #07090f; }
   #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
   #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 </style>
 </head>
 <body>
-<canvas id="game" aria-label="Lantern Deep: explore a dark procedural maze by lantern light, gather embers and the brass key, dodge patrolling sentinels, and reach the golden exit portal before your oil runs out. Move with WASD or arrow keys, click a corridor to walk there, Shift to dash, C to drop a chalk mark."></canvas>
+<canvas id="game" aria-label="Lantern Deep: a maze game. Move with W A S D or arrow keys, dash with Shift, drop chalk with C, pause with P."></canvas>
 <p id="status" role="status" aria-live="polite"></p>
 <script type="module" src="./src/main.js"></script>
 </body>

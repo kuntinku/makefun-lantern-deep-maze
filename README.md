@@ -1,10 +1,42 @@
-# Lantern Deep — a maze of oil, embers and sentinels
+# makefun-lantern-deep-maze
 
 [![make.fun · best-maze-game-20261212-1200](https://make.fun/badge/best-maze-game-20261212-1200.svg)](https://make.fun/bounty/best-maze-game-20261212-1200?utm_source=github&utm_medium=readme&utm_campaign=best-maze-game-20261212-1200)
 [![rank](https://make.fun/badge/best-maze-game-20261212-1200/kuntinku/makefun-lantern-deep-maze/rank.svg)](https://make.fun/bounty/best-maze-game-20261212-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-maze-game-20261212-1200)
 [![reward](https://make.fun/badge/best-maze-game-20261212-1200/kuntinku/makefun-lantern-deep-maze/reward.svg)](https://make.fun/bounty/best-maze-game-20261212-1200?utm_source=github&utm_medium=readme&utm_campaign=best-maze-game-20261212-1200)
 
-Eight dark procedural mazes, one lantern, and oil that burns like time. Gather embers to keep the light alive, steal the brass key that opens the portal gate, chalk your dead ends on a map that fills as you explore, and outrun the patrolling sentinels — a touch burns your oil, and an empty lantern ends the run. Every depth is bigger, hungrier and more haunted than the last; clear depth 8 and leftover oil becomes score.
+**Lantern Deep — eight mazes by lantern light.** Descend eight procedurally
+generated mazes with a lantern that is always burning down. From depth 2 the
+stairs sit behind a locked brass gate, so every floor is a small expedition:
+find the key, gather embers, sip oil flasks, chalk your route on the stone,
+and stay ahead of the hooded sentinels who patrol the dark and hunt when you
+come close.
+
+## What's inside
+
+- **8 themed depths** — Sunken Steps to the Lantern Heart, each larger, darker
+  and more crowded with sentinels than the last.
+- **Fog of war + explored minimap** — the sidebar map only shows what your
+  lantern has actually lit; the pool of light shrinks as your oil dies.
+- **Brass key and gate** on every depth from 2 down, with the key placed deep
+  in the maze rather than beside the stairs.
+- **Sentinel AI** — patrols wander the explored halls, then switch to
+  pathfinding pursuit with a burning eye when you stray too close.
+- **Embers, oil flasks, chalk marks, dashing, click-to-move** and touch-drag
+  movement, plus a daily seed so everyone descends the same maze today.
+- **Synthesised sound** — pickups, gates, heartbeats of danger and fanfares,
+  all from a tiny WebAudio kit. No assets, no network, one module.
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| WASD / arrow keys | Move |
+| Shift / Space | Dash |
+| Click lit floor | Walk there automatically |
+| C | Chalk an X on the floor |
+| P / Esc | Pause |
+| H | Help |
+| M | Mute |
 
 ## Run it
 
@@ -13,26 +45,12 @@ node serve.ts
 # open http://localhost:8080
 ```
 
-No build step, no network requests: `game/` is plain static files (canvas + WebAudio synth, zero assets). WASD/arrows walk, Shift dashes, click an explored corridor to walk there, C or right-click drops a chalk mark, P pauses, H helps, M mutes, R restarts. `?seed=anything` fixes the maze; the title screen offers today's daily seed.
+Hand the entry in (copies `game/` and `screenshots/` out and writes
+`dossier.json`):
 
-## How it plays
-
-- **Oil is the clock** — the lantern drains constantly, faster when you dash or descend; embers and flasks refill it, so detours are decisions, not decoration.
-- **Fog of war + a map that fills** — only lantern-lit corridors are bright, explored stone stays on the sidebar map, and a golden compass arrow plus map ring always mark the way out.
-- **Key and gate** — from depth 2 the exit portal is barred; the brass key hides in a far dead end, so the route out is a route you plan.
-- **Sentinels** — hooded patrols wander the loops; red eyes mean a chase, and braided maze circuits are your escape routes.
-- **Eight themed depths** — the Wickworks to the Last Lantern, each larger with more sentinels and a hungrier lantern.
-- **Timed and counted** — run clock, depth clock, score, embers, map %, best score, and a seed you can share to race a friend.
-
-## Layout
-
-- `game/src/maze.js` — procedural generation (backtracker + braiding), BFS distance fields, placement of exit/key/embers/sentinels
-- `game/src/main.js` — simulation: keeper movement and collision, sentinel AI, fog of war, pickups, input (keyboard/mouse/touch)
-- `game/src/render.js` — canvas painting: lantern light, fog, sidebar HUD and explored map, overlay screens
-- `game/src/config.js` — difficulty curve, depth themes, scoring
-- `game/src/rng.js` — seeded PRNG and daily seed
-- `game/src/audio.js` — generated WebAudio sound, no audio files
-- `main.ts` — hand-in entrypoint (copies `game/` + `screenshots/`, writes the dossier)
+```sh
+mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+```
 
 ---
 
