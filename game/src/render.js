@@ -97,7 +97,7 @@ function drawCell(ctx, g, x, y, px, py, bright) {
       ctx.fill();
     }
   }
-  if (!bright) { ctx.fillStyle = 'rgba(2,8,14,0.62)'; ctx.fillRect(px, py, TILE, TILE); }
+  if (!bright) { ctx.fillStyle = 'rgba(2,8,14,0.42)'; ctx.fillRect(px, py, TILE, TILE); }
 }
 
 function glowDot(ctx, x, y, r, color, alpha = 1) {
@@ -376,8 +376,9 @@ function drawSidebar(ctx, W, H, g, t) {
     ['👁  Map explored', `${Math.round(100 * g.exploredFloor / Math.max(1, g.totalFloor))}%`],
     ['🏆  Best score', Math.max(g.best, g.score).toLocaleString('en-US')],
   ];
-  let ry = 192;
-  ctx.font = '16px Georgia, serif';
+  const compact = H < 780;
+  let ry = compact ? 184 : 192;
+  ctx.font = `${compact ? 14.5 : 16}px Georgia, serif`;
   for (const [label, value] of rows) {
     ctx.fillStyle = '#9fc3d8';
     ctx.fillText(label, px, ry);
@@ -385,19 +386,19 @@ function drawSidebar(ctx, W, H, g, t) {
     ctx.textAlign = 'right';
     ctx.fillText(value, W - 22, ry);
     ctx.textAlign = 'left';
-    ry += 27;
+    ry += compact ? 21 : 27;
   }
 
   ctx.fillStyle = '#ffe3b3';
   ctx.font = '700 15px Georgia, serif';
   ctx.fillText('Map — fills as you explore', px, ry + 8);
   const mapW = SIDEBAR - 44;
-  const mapH = Math.min(238, mapW * g.maze.rows / g.maze.cols);
+  const mapH = Math.min(compact ? 150 : 238, mapW * g.maze.rows / g.maze.cols);
   drawMinimap(ctx, g, px, ry + 20, mapW, mapH);
 
-  const ly = ry + 20 + mapH + 34;
+  const ly = ry + 20 + mapH + (compact ? 28 : 34);
   ctx.fillStyle = '#9fc3d8';
-  ctx.font = '13.5px Georgia, serif';
+  ctx.font = `${compact ? 12 : 13.5}px Georgia, serif`;
   const lines = [
     'WASD / arrows — walk      Shift — dash',
     'Click a corridor — walk there',
@@ -406,7 +407,7 @@ function drawSidebar(ctx, W, H, g, t) {
     'Reach the golden portal. Oil is time:',
     'embers refill it, sentinels burn it.',
   ];
-  lines.forEach((line, i) => ctx.fillText(line, px, ly + i * 20));
+  lines.forEach((line, i) => ctx.fillText(line, px, ly + i * (compact ? 16 : 20)));
 }
 
 function drawMazeView(ctx, W, H, g, t) {
@@ -438,11 +439,11 @@ function drawMazeView(ctx, W, H, g, t) {
 
   // Lantern light: warm pool around the keeper, darkness beyond.
   const px = g.player.x * TILE - camX, py = g.player.y * TILE - camY;
-  const radius = TILE * (2.1 + 2.7 * Math.max(0.12, g.oil / OIL_MAX)) * (1 + Math.sin(t * 7) * 0.015);
-  const dark = ctx.createRadialGradient(px, py, radius * 0.35, px, py, radius);
+  const radius = TILE * (2.7 + 3.3 * Math.max(0.12, g.oil / OIL_MAX)) * (1 + Math.sin(t * 7) * 0.015);
+  const dark = ctx.createRadialGradient(px, py, radius * 0.4, px, py, radius);
   dark.addColorStop(0, 'rgba(2,6,12,0)');
-  dark.addColorStop(0.72, 'rgba(2,6,12,0.34)');
-  dark.addColorStop(1, 'rgba(2,6,12,0.88)');
+  dark.addColorStop(0.74, 'rgba(2,6,12,0.2)');
+  dark.addColorStop(1, 'rgba(2,6,12,0.72)');
   ctx.fillStyle = dark;
   ctx.fillRect(0, 0, viewW, H);
   glowDot(ctx, px, py, radius * 0.72, 'rgba(255,180,80,0.20)');
