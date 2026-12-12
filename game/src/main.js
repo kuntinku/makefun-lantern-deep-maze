@@ -301,10 +301,10 @@ function enterDepth(depth) {
 
 function revealAround() {
   const { level, player } = g;
-  const radius = 4.6;
+  const radius = 5.8;
   const cx = Math.floor(player.x), cy = Math.floor(player.y);
-  for (let y = cy - 5; y <= cy + 5; y++) {
-    for (let x = cx - 5; x <= cx + 5; x++) {
+  for (let y = cy - 6; y <= cy + 6; y++) {
+    for (let x = cx - 6; x <= cx + 6; x++) {
       if (x < 0 || y < 0 || x >= level.cols || y >= level.rows) continue;
       if (Math.hypot(x + 0.5 - player.x, y + 0.5 - player.y) <= radius)
         level.explored.add(keyOf(x, y));
@@ -622,7 +622,7 @@ function drawMaze() {
       if (!level.explored.has(keyOf(x, y))) continue;
       const px = ox + x * tile, py = oy + y * tile;
       const dist = Math.hypot(x + 0.5 - player.x, y + 0.5 - player.y);
-      const light = Math.max(0.16, 1 - dist / 6.2);
+      const light = Math.max(0.34, 1 - dist / 7.5);
       if (level.grid[y][x] === WALL) {
         ctx.globalAlpha = light;
         ctx.fillStyle = theme.wall;
@@ -806,11 +806,11 @@ function drawMaze() {
   const px = ox + player.x * tile, py = oy + player.y * tile;
   const flicker = 1 + Math.sin(now * 11 + g.flickerSeed) * 0.02 + Math.sin(now * 23) * 0.015;
   const oilFrac = g.oil / g.oilMax;
-  const lightR = tile * (3.1 + oilFrac * 3.4) * flicker;
+  const lightR = tile * (3.8 + oilFrac * 3.8) * flicker;
   const dark = ctx.createRadialGradient(px, py, lightR * 0.25, px, py, lightR);
   dark.addColorStop(0, 'rgba(4,5,10,0)');
-  dark.addColorStop(0.72, 'rgba(4,5,10,0.42)');
-  dark.addColorStop(1, 'rgba(3,4,8,0.94)');
+  dark.addColorStop(0.72, 'rgba(4,5,10,0.22)');
+  dark.addColorStop(1, 'rgba(3,4,8,0.80)');
   ctx.fillStyle = dark;
   ctx.fillRect(0, 0, view.w - SIDEBAR, view.h);
   const warm = ctx.createRadialGradient(px, py, 4, px, py, lightR * 0.8);
