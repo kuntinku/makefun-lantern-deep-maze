@@ -34,14 +34,14 @@ export function depthSpec(depth) {
 
 /** Depth themes: the stone, floor and glow shift as you descend. */
 export const THEMES = [
-  { name: 'The Wickworks', wall: '#1d3a4a', wallTop: '#2b5468', floor: '#12242f', floorAlt: '#162c39', accent: '#ffb347', fog: '#04101a' },
-  { name: 'Soot Galleries', wall: '#2a2f4a', wallTop: '#3d4470', floor: '#181c30', floorAlt: '#1e2340', accent: '#ffd166', fog: '#070a1c' },
-  { name: 'The Moth Vault', wall: '#173f36', wallTop: '#226052', floor: '#0f2a24', floorAlt: '#14362e', accent: '#7bf1c8', fog: '#03140f' },
-  { name: 'Cinder Stairs', wall: '#472a22', wallTop: '#68402f', floor: '#2b1a14', floorAlt: '#36211a', accent: '#ff9e5e', fog: '#170a06' },
-  { name: 'Brass Hollow', wall: '#3d3418', wallTop: '#5c4f24', floor: '#26200f', floorAlt: '#2f2814', accent: '#ffe08a', fog: '#120e03' },
-  { name: 'The Drowned Cut', wall: '#14384f', wallTop: '#1f5678', floor: '#0c2436', floorAlt: '#102e44', accent: '#6fd3ff', fog: '#03101e' },
-  { name: 'Ember Chapel', wall: '#40203a', wallTop: '#5e2f54', floor: '#281426', floorAlt: '#331b30', accent: '#ff8fd0', fog: '#140614' },
-  { name: 'The Last Lantern', wall: '#26262e', wallTop: '#3c3c4a', floor: '#17171e', floorAlt: '#1e1e28', accent: '#fff3b0', fog: '#050508' },
+  { name: 'The Wickworks', wall: '#4f6572', wallTop: '#5a7a89', floor: '#46545d', floorAlt: '#495a65', accent: '#ffb347', fog: '#04101a' },
+  { name: 'Soot Galleries', wall: '#595d72', wallTop: '#686d8f', floor: '#4b4e5e', floorAlt: '#50536a', accent: '#ffd166', fog: '#070a1c' },
+  { name: 'The Moth Vault', wall: '#4a6962', wallTop: '#538378', floor: '#445954', floorAlt: '#48625c', accent: '#7bf1c8', fog: '#03140f' },
+  { name: 'Cinder Stairs', wall: '#6f5953', wallTop: '#896a5d', floor: '#5a4c48', floorAlt: '#62524c', accent: '#ff9e5e', fog: '#170a06' },
+  { name: 'Brass Hollow', wall: '#68614b', wallTop: '#807654', floor: '#565144', floorAlt: '#5d5748', accent: '#ffe08a', fog: '#120e03' },
+  { name: 'The Drowned Cut', wall: '#486476', wallTop: '#507b96', floor: '#415462', floorAlt: '#455c6d', accent: '#6fd3ff', fog: '#03101e' },
+  { name: 'Ember Chapel', wall: '#6a5165', wallTop: '#815d7a', floor: '#574856', floorAlt: '#604d5e', accent: '#ff8fd0', fog: '#140614' },
+  { name: 'The Last Lantern', wall: '#56565c', wallTop: '#676772', floor: '#4a4a50', floorAlt: '#505057', accent: '#fff3b0', fog: '#050508' },
 ];
 
 export function themeFor(depth) {

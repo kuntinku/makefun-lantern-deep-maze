@@ -97,7 +97,7 @@ function drawCell(ctx, g, x, y, px, py, bright) {
       ctx.fill();
     }
   }
-  if (!bright) { ctx.fillStyle = 'rgba(2,8,14,0.42)'; ctx.fillRect(px, py, TILE, TILE); }
+  if (!bright) { ctx.fillStyle = 'rgba(2,8,14,0.16)'; ctx.fillRect(px, py, TILE, TILE); }
 }
 
 function glowDot(ctx, x, y, r, color, alpha = 1) {
@@ -444,8 +444,8 @@ function drawMazeView(ctx, W, H, g, t) {
   const radius = TILE * (2.7 + 3.3 * Math.max(0.12, g.oil / OIL_MAX)) * (1 + Math.sin(t * 7) * 0.015);
   const dark = ctx.createRadialGradient(px, py, radius * 0.4, px, py, radius);
   dark.addColorStop(0, 'rgba(2,6,12,0)');
-  dark.addColorStop(0.74, 'rgba(2,6,12,0.2)');
-  dark.addColorStop(1, 'rgba(2,6,12,0.72)');
+  dark.addColorStop(0.74, 'rgba(2,6,12,0.1)');
+  dark.addColorStop(1, 'rgba(2,6,12,0.42)');
   ctx.fillStyle = dark;
   ctx.fillRect(0, 0, viewW, H);
   glowDot(ctx, px, py, radius * 0.72, 'rgba(255,180,80,0.20)');

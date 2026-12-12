@@ -524,8 +524,8 @@ function walkSolution(fraction) {
     updateVisibility();
     // The staged keeper also poked into side passages on the way, so the
     // explored map shows the wandering a real run would have done.
-    for (let dy = -2; dy <= 2; dy++) {
-      for (let dx = -2; dx <= 2; dx++) {
+    for (let dy = -3; dy <= 3; dy++) {
+      for (let dx = -3; dx <= 3; dx++) {
         const cx = path[i][0] + dx, cy = path[i][1] + dy;
         if (cx >= 0 && cy >= 0 && cx < g.maze.cols && cy < g.maze.rows) g.explored.add(key(cx, cy));
       }
