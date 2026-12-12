@@ -1328,6 +1328,7 @@ if (shotMode) {
     }
     g.bannerT = 0;
     g.messageT = 0;
+    g.player.invuln = 9999; // staged screenshots must not die mid-capture
   };
   if (shotMode === 'title') { stage(1, true); g.screen = 'title'; }
   else if (shotMode === 'play') {
