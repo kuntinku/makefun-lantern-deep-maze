@@ -41,7 +41,7 @@ const g = {
   mode: 'title', seed: params.get('seed') || dailySeed(), daily: !params.get('seed'),
   depth: 1, maze: null, theme: themeFor(1),
   player: null, sentinels: [], embers: new Set(), flasks: new Set(),
-  embersTaken: 0, embersTotal: 0, hasKey: false, gateOpen: false,
+  embersTaken: 0, embersDepthTaken: 0, embersTotal: 0, hasKey: false, gateOpen: false,
   explored: new Set(), visible: new Set(), exploredFloor: 0, totalFloor: 1,
   chalk: new Set(), path: [], particles: [], floaters: [],
   oil: OIL_MAX, score: 0, best: loadBest(), newBest: false,
@@ -82,6 +82,7 @@ function startDepth(depth, keepOil = false) {
   g.embers = new Set(g.maze.embers.map(([x, y]) => key(x, y)));
   g.flasks = new Set(g.maze.flasks.map(([x, y]) => key(x, y)));
   g.embersTotal = g.embers.size;
+  g.embersDepthTaken = 0;
   g.hasKey = false;
   g.gateOpen = !g.maze.gateCell;
   g.explored = new Set();
@@ -286,6 +287,7 @@ function updatePickups() {
   if (g.embers.has(here)) {
     g.embers.delete(here);
     g.embersTaken++;
+    g.embersDepthTaken++;
     g.oil = Math.min(OIL_MAX, g.oil + EMBER_OIL);
     g.score += SCORE.ember;
     sound.ember();
@@ -476,6 +478,7 @@ canvas.addEventListener('touchend', (e) => {
 function stageShot() {
   const seed = params.get('seed') || 'lantern-deep';
   g.seed = seed; g.daily = false;
+  g.centerCam = true;
   if (SHOT === 'title') {
     startRun(seed, false);
     g.mode = 'title';
@@ -485,7 +488,7 @@ function stageShot() {
   if (SHOT === 'play') {
     startRun(seed, false);
     startDepth(2, true);
-    g.oil = 71; g.score = 640; g.timeRun = 96; g.timeDepth = 41; g.embersTaken = 6;
+    g.oil = 71; g.score = 640; g.timeRun = 96; g.timeDepth = 41; g.embersTaken = 6; g.embersDepthTaken = 6;
     walkSolution(0.46);
     placeSentinelNear(4.2);
     message('🗝 Find the brass key — the portal gate is locked', 99);
@@ -494,7 +497,7 @@ function stageShot() {
   if (SHOT === 'deep') {
     startRun(seed, false);
     startDepth(5, true);
-    g.oil = 46; g.score = 2875; g.timeRun = 402; g.timeDepth = 88; g.embersTaken = 23;
+    g.oil = 46; g.score = 2875; g.timeRun = 402; g.timeDepth = 88; g.embersTaken = 23; g.embersDepthTaken = 11;
     g.hasKey = true;
     walkSolution(0.62);
     placeSentinelNear(3.4, true);
@@ -505,7 +508,7 @@ function stageShot() {
   if (SHOT === 'end') {
     startRun(seed, false);
     startDepth(FINAL_DEPTH, true);
-    g.oil = 58; g.score = 6910; g.timeRun = 754; g.embersTaken = 61; g.hasKey = true;
+    g.oil = 58; g.score = 6910; g.timeRun = 754; g.embersTaken = 61; g.embersDepthTaken = 19; g.hasKey = true; g.newBest = true; g.best = 6910;
     walkSolution(0.97);
     g.mode = 'win';
   }

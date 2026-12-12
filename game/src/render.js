@@ -370,7 +370,7 @@ function drawSidebar(ctx, W, H, g, t) {
     ['⏱  Run time', fmtTime(g.timeRun)],
     ['⏳  This depth', fmtTime(g.timeDepth)],
     ['⭐  Score', g.score.toLocaleString('en-US')],
-    ['🔥  Embers', `${g.embersTaken} / ${g.embersTotal}`],
+    ['🔥  Embers here', `${g.embersDepthTaken} / ${g.embersTotal}`],
     ['🗝  Brass key', g.maze.keyCell ? (g.hasKey ? 'held ✓' : 'hidden…') : 'not needed'],
     ['✎  Chalk marks', `${g.chalk.size} dropped`],
     ['👁  Map explored', `${Math.round(100 * g.exploredFloor / Math.max(1, g.totalFloor))}%`],
@@ -393,7 +393,7 @@ function drawSidebar(ctx, W, H, g, t) {
   ctx.font = '700 15px Georgia, serif';
   ctx.fillText('Map — fills as you explore', px, ry + 8);
   const mapW = SIDEBAR - 44;
-  const mapH = Math.min(compact ? 150 : 238, mapW * g.maze.rows / g.maze.cols);
+  const mapH = Math.min(compact ? 128 : 238, mapW * g.maze.rows / g.maze.cols);
   drawMinimap(ctx, g, px, ry + 20, mapW, mapH);
 
   const ly = ry + 20 + mapH + (compact ? 28 : 34);
@@ -418,8 +418,10 @@ function drawMazeView(ctx, W, H, g, t) {
   const worldW = maze.cols * TILE, worldH = maze.rows * TILE;
   let camX = g.player.x * TILE - viewW / 2;
   let camY = g.player.y * TILE - H / 2;
-  camX = worldW <= viewW ? (worldW - viewW) / 2 : Math.max(0, Math.min(worldW - viewW, camX));
-  camY = worldH <= H ? (worldH - H) / 2 : Math.max(0, Math.min(worldH - H, camY));
+  if (!g.centerCam) {
+    camX = worldW <= viewW ? (worldW - viewW) / 2 : Math.max(0, Math.min(worldW - viewW, camX));
+    camY = worldH <= H ? (worldH - H) / 2 : Math.max(0, Math.min(worldH - H, camY));
+  }
   if (g.shake > 0) {
     camX += (Math.random() - 0.5) * g.shake * 14;
     camY += (Math.random() - 0.5) * g.shake * 14;
