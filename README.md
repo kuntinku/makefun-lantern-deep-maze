@@ -1,5 +1,11 @@
 # BRAMBLELIGHT — the hedge-garden maze
 
+[![make.fun · best-maze-game-20261212-1200](https://make.fun/badge/best-maze-game-20261212-1200.svg)](https://make.fun/bounty/best-maze-game-20261212-1200?utm_source=github&utm_medium=readme&utm_campaign=best-maze-game-20261212-1200)
+[![rank](https://make.fun/badge/best-maze-game-20261212-1200/kuntinku/makefun-lantern-deep-maze/rank.svg)](https://make.fun/bounty/best-maze-game-20261212-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-maze-game-20261212-1200)
+[![reward](https://make.fun/badge/best-maze-game-20261212-1200/kuntinku/makefun-lantern-deep-maze/reward.svg)](https://make.fun/bounty/best-maze-game-20261212-1200?utm_source=github&utm_medium=readme&utm_campaign=best-maze-game-20261212-1200)
+
+Entered in the [Best Maze Game bounty on make.fun](https://make.fun/bounty/best-maze-game-20261212-1200).
+
 Eight sunlit hedge mazes, one brass key apiece, and a golden EXIT arch
 glowing at the far end of every garden. Hornets and foxes patrol the
 stone paths, daylight drains while you wander, and your sidebar map
