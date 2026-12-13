@@ -1,72 +1,31 @@
-// Synthesised sound: no audio files, everything is oscillators.
-// Starts on the first key press or click, as browsers require.
-export class SoundKit {
-  constructor() {
-    this.ctx = null;
-    this.muted = false;
-    this.ambient = null;
-  }
+// Procedural WebAudio: birdsong-ish chirps, pickups, stings. No audio files.
+'use strict';
+const Audio8 = {
+  ctx: null, muted: false,
   ensure() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    this.ctx = new AC();
-    this.master = this.ctx.createGain();
-    this.master.gain.value = 0.5;
-    this.master.connect(this.ctx.destination);
-    this.startAmbient();
-  }
-  startAmbient() {
-    // A low two-note drone, quiet enough to sit under the game.
-    const gain = this.ctx.createGain();
-    gain.gain.value = 0.035;
-    gain.connect(this.master);
-    for (const freq of [110, 164.8]) {
-      const osc = this.ctx.createOscillator();
-      osc.type = 'sine';
-      osc.frequency.value = freq;
-      osc.connect(gain);
-      osc.start();
-    }
-    const lfo = this.ctx.createOscillator();
-    lfo.frequency.value = 0.07;
-    const lfoGain = this.ctx.createGain();
-    lfoGain.gain.value = 0.015;
-    lfo.connect(lfoGain);
-    lfoGain.connect(gain.gain);
-    lfo.start();
-    this.ambient = gain;
-  }
-  tone(freq, dur, type = 'sine', vol = 0.18, slideTo = null, delay = 0) {
-    if (!this.ctx || this.muted) return;
-    const t0 = this.ctx.currentTime + delay;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, t0);
-    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
-    gain.gain.setValueAtTime(vol, t0);
-    gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-    osc.connect(gain);
-    gain.connect(this.master);
-    osc.start(t0);
-    osc.stop(t0 + dur + 0.02);
-  }
-  step() { this.tone(190 + Math.random() * 40, 0.05, 'triangle', 0.03); }
-  ember() { this.tone(880, 0.12, 'sine', 0.12, 1320); }
-  flask() { this.tone(520, 0.18, 'sine', 0.14, 780); this.tone(780, 0.2, 'sine', 0.1, 1040, 0.08); }
-  keyPickup() { [660, 880, 1100].forEach((f, i) => this.tone(f, 0.16, 'triangle', 0.16, null, i * 0.07)); }
-  gateOpen() { this.tone(160, 0.5, 'sawtooth', 0.08, 90); this.tone(440, 0.3, 'triangle', 0.14, 660, 0.15); }
-  hurt() { this.tone(300, 0.25, 'square', 0.12, 110); }
-  alert() { this.tone(1180, 0.1, 'square', 0.05); }
-  chalk() { this.tone(1400, 0.04, 'triangle', 0.05); }
-  depthClear() { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.28, 'triangle', 0.16, null, i * 0.1)); }
-  win() { [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => this.tone(f, 0.4, 'triangle', 0.16, null, i * 0.13)); }
-  lose() { [392, 330, 262, 196].forEach((f, i) => this.tone(f, 0.4, 'sine', 0.16, null, i * 0.16)); }
-  click() { this.tone(700, 0.06, 'triangle', 0.1); }
-  toggleMute() {
-    this.muted = !this.muted;
-    if (this.master) this.master.gain.value = this.muted ? 0 : 0.5;
-    return this.muted;
-  }
-}
+    if (!this.ctx) { try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { /* silent */ } }
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+  },
+  tone(freq, dur, type, vol, slideTo, delay) {
+    if (this.muted || !this.ctx) return;
+    const t0 = this.ctx.currentTime + (delay || 0);
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t0);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+    g.gain.setValueAtTime(vol || 0.12, t0);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g).connect(this.ctx.destination); o.start(t0); o.stop(t0 + dur + 0.02);
+  },
+  step()  { this.tone(180 + Math.random() * 60, 0.05, 'triangle', 0.03); },
+  seed()  { this.tone(880, 0.12, 'sine', 0.12, 1320); this.tone(1760, 0.1, 'sine', 0.06, null, 0.05); },
+  key()   { [659, 880, 1175].forEach((f, i) => this.tone(f, 0.16, 'triangle', 0.14, null, i * 0.09)); },
+  oil()   { this.tone(420, 0.18, 'sine', 0.12, 760); },
+  snip()  { this.tone(2400, 0.05, 'square', 0.05, 900); this.tone(300, 0.12, 'triangle', 0.1, 140, 0.04); },
+  chalk() { this.tone(1200, 0.06, 'sawtooth', 0.025, 800); },
+  portal(){ this.tone(300, 0.35, 'sine', 0.14, 1500); },
+  sting() { this.tone(720, 0.25, 'sawtooth', 0.12, 180); },
+  locked(){ this.tone(220, 0.14, 'square', 0.07); this.tone(185, 0.18, 'square', 0.07, null, 0.13); },
+  clear() { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.28, 'triangle', 0.15, null, i * 0.13)); },
+  win()   { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.34, 'triangle', 0.16, null, i * 0.16)); },
+  chirp() { const f = 2200 + Math.random() * 900; this.tone(f, 0.09, 'sine', 0.035, f * 1.3); this.tone(f * 1.1, 0.08, 'sine', 0.03, f * 0.9, 0.12); },
+};

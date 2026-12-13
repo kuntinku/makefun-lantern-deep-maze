@@ -1,468 +1,320 @@
-// Lantern Deep — game state and rules.
-// Eight procedural mazes: find the brass key, open the gate, reach the
-// EXIT stairs before the lantern oil runs out, and mind the sentinels.
-import {
-  VIEW_W, VIEW_H, FINAL_DEPTH, PLAYER_SPEED, DASH_SPEED, PLAYER_RADIUS,
-  SIGHT_RADIUS, OIL_PER_DEPTH, OIL_FLASK, DASH_OIL_COST, SCORE,
-} from './config.js';
-import { buildDepth, findPath, isFloor, key, WALL } from './maze.js';
-import { dailySeed, randomSeed } from './rng.js';
-import { SoundKit } from './audio.js';
-import { drawGame, layout, buttonRects, PLAY_W } from './render.js';
-
+// BRAMBLELIGHT game state, input and update loop.
+// Eight hedge mazes: key -> golden exit, sentries, shears, chalk, portals.
+'use strict';
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
-const sound = new SoundKit();
 const params = new URLSearchParams(location.search);
-
-const g = {
-  screen: 'title', paused: false, help: false, staged: false,
-  depth: 1, level: null, player: null, explored: new Set(), chalk: new Set(),
-  hasKey: false, gateOpen: false, score: 0, embersGot: 0,
-  time: 0, oil: OIL_PER_DEPTH, oilMax: OIL_PER_DEPTH, hearts: 3,
-  seedText: dailySeed(), seedLabel: dailySeed(),
-  best: Number(localStorage.getItem('lantern-deep-best') || 0),
-  message: '', messageUntil: 0, particles: [], shake: 0,
-  moveTarget: null, movePath: null, hoverButton: null,
-  result: null, newBest: false, loseReason: '', muted: false,
-  keys: new Set(), stepTimer: 0, gateHintAt: 0,
+const G = {
+  state: 'title', level: 0, maze: null, seedStr: params.get('seed') || 'bramblelight',
+  player: { x: 1, y: 1, face: 1, dir: [1, 0], moving: false, invuln: 0 },
+  sentries: [], score: 0, time: 0, steps: 0, hearts: 3,
+  daylight: 100, stamina: 100, hasKey: false, shears: 1, seedsGot: 0,
+  explored: new Set(), chalk: new Set(), particles: [],
+  msg: '', msgT: 0, frozen: false, portalCd: 0, lockedCd: 0, chirpT: 4,
 };
-window.__lantern = g;
+const keys = new Set();
+let clickPath = null, lastTile = '';
 
-function say(text, seconds = 3.2) {
-  g.message = text;
-  g.messageUntil = performance.now() + seconds * 1000;
+function setupLevel(idx, keepRun) {
+  G.level = idx;
+  G.maze = generateMaze(idx, G.seedStr);
+  G.player.x = G.maze.start.x; G.player.y = G.maze.start.y;
+  G.player.face = 1; G.player.dir = [1, 0]; G.player.invuln = 0;
+  G.sentries = G.maze.sentryPosts.map((p, i) => ({
+    x: p.x, y: p.y, kind: i % 3 === 2 ? 'fox' : 'hornet',
+    face: i % 2 ? -1 : 1, phase: i * 1.93, alert: false, path: null, repath: Math.random() * 0.5,
+  }));
+  G.hasKey = false; G.seedsGot = 0; G.shears = G.maze.cfg.shears;
+  G.daylight = 100; G.stamina = 100;
+  G.explored = new Set(); G.chalk = new Set(); clickPath = null; lastTile = '';
+  if (!keepRun) { G.score = 0; G.time = 0; G.steps = 0; G.hearts = 3; }
+  markExplored(3.4);
 }
-
-function burst(x, y, color, count = 16, speed = 2.2) {
-  for (let i = 0; i < count; i++) {
-    const a = Math.random() * Math.PI * 2;
-    const v = (0.4 + Math.random() * 0.6) * speed;
-    g.particles.push({
-      x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 0.6,
-      life: 0.7, maxLife: 0.7, color, size: 0.05 + Math.random() * 0.06,
-    });
-  }
+function markExplored(radius) {
+  const px = Math.round(G.player.x), py = Math.round(G.player.y);
+  for (let y = Math.max(0, py - 5); y <= Math.min(G.maze.H - 1, py + 5); y++)
+    for (let x = Math.max(0, px - 5); x <= Math.min(G.maze.W - 1, px + 5); x++)
+      if (Math.hypot(x - G.player.x, y - G.player.y) <= radius) G.explored.add(x + ',' + y);
 }
-
-function exploreAround(x, y, radius = SIGHT_RADIUS) {
-  const r = Math.ceil(radius);
-  for (let ty = Math.floor(y) - r; ty <= Math.floor(y) + r; ty++) {
-    for (let tx = Math.floor(x) - r; tx <= Math.floor(x) + r; tx++) {
-      if (tx < 0 || ty < 0 || tx >= g.level.cols || ty >= g.level.rows) continue;
-      const dx = tx + 0.5 - x, dy = ty + 0.5 - y;
-      if (dx * dx + dy * dy <= radius * radius) g.explored.add(key(tx, ty));
-    }
-  }
+function burst(x, y, color, n, spread) {
+  for (let i = 0; i < n; i++) G.particles.push({
+    x, y, vx: (Math.random() - 0.5) * (spread || 2.4), vy: -Math.random() * 2 - 0.4,
+    life: 0.7 + Math.random() * 0.6, max: 1.2, r: 2 + Math.random() * 3.5, color,
+  });
 }
-
-function loadDepth(depth) {
-  g.depth = depth;
-  g.level = buildDepth(depth, g.seedText);
-  g.hasKey = false;
-  g.gateOpen = false;
-  g.chalk = new Set();
-  g.explored = new Set();
-  g.moveTarget = null;
-  g.movePath = null;
-  g.oil = OIL_PER_DEPTH;
-  g.oilMax = OIL_PER_DEPTH;
-  const [sx, sy] = g.level.start;
-  g.player = {
-    x: sx + 0.5, y: sy + 0.5, faceX: 1, faceY: 0,
-    moving: false, invuln: 0,
-  };
-  exploreAround(g.player.x, g.player.y);
+function say(text) { G.msg = text; G.msgT = 2.6; }
+function isWall(tx, ty) {
+  if (tx < 0 || ty < 0 || tx >= G.maze.W || ty >= G.maze.H) return true;
+  return G.maze.grid[ty][tx] === TILE.WALL;
 }
-
-function startRun(seedText, label) {
-  g.seedText = seedText;
-  g.seedLabel = label;
-  g.score = 0;
-  g.embersGot = 0;
-  g.time = 0;
-  g.hearts = 3;
-  g.result = null;
-  g.newBest = false;
-  g.paused = false;
-  g.help = false;
-  g.screen = 'play';
-  loadDepth(1);
-  say('Depth 1 — find the brass key, then the EXIT stairs.', 4);
-}
-
-function finishRun(won, reason = '') {
-  const oilBonus = won ? Math.round(g.oil * SCORE.oilBonusPerSecond) : 0;
-  const heartBonus = won ? g.hearts * SCORE.heartBonus : 0;
-  const speedBonus = won
-    ? Math.max(0, Math.round(SCORE.speedBonusMax * (1 - g.time / 900)))
-    : 0;
-  g.score += oilBonus + heartBonus + speedBonus;
-  g.result = {
-    depth: g.depth, embers: g.embersGot, time: g.time,
-    oilBonus, heartBonus, speedBonus,
-  };
-  g.loseReason = reason;
-  g.screen = won ? 'win' : 'lose';
-  if (g.score > g.best) {
-    g.best = Math.round(g.score);
-    g.newBest = true;
-    localStorage.setItem('lantern-deep-best', String(g.best));
-  }
-  if (won) sound.win(); else sound.lose();
-}
-
-function blocked(tx, ty) {
-  if (tx < 0 || ty < 0 || tx >= g.level.cols || ty >= g.level.rows) return true;
-  if (g.level.grid[ty][tx] === WALL) return true;
-  const [ex, ey] = g.level.exit;
-  if (!g.gateOpen && tx === ex && ty === ey) return true;
-  return false;
-}
-
 function collides(x, y) {
-  const r = PLAYER_RADIUS;
-  const tiles = [
-    [Math.floor(x - r), Math.floor(y - r)], [Math.floor(x + r), Math.floor(y - r)],
-    [Math.floor(x - r), Math.floor(y + r)], [Math.floor(x + r), Math.floor(y + r)],
-  ];
-  return tiles.some(([tx, ty]) => blocked(tx, ty));
+  const r = 0.32;
+  return isWall(Math.floor(x - r + 0.5), Math.floor(y - r + 0.5)) ||
+         isWall(Math.floor(x + r + 0.5), Math.floor(y - r + 0.5)) ||
+         isWall(Math.floor(x - r + 0.5), Math.floor(y + r + 0.5)) ||
+         isWall(Math.floor(x + r + 0.5), Math.floor(y + r + 0.5));
+}
+function moveActor(a, dx, dy) {
+  if (!collides(a.x + dx, a.y)) a.x += dx;
+  if (!collides(a.x, a.y + dy)) a.y += dy;
+}
+function nearestFloor(tx, ty) {
+  let best = null, bd = 1e9;
+  for (let y = 1; y < G.maze.H - 1; y++) for (let x = 1; x < G.maze.W - 1; x++) {
+    if (G.maze.grid[y][x] !== TILE.FLOOR) continue;
+    const d = (x - tx) * (x - tx) + (y - ty) * (y - ty);
+    if (d < bd) { bd = d; best = { x, y }; }
+  }
+  return best;
 }
 
-function movePlayer(dx, dy, dt, speed) {
-  const p = g.player;
-  const nx = p.x + dx * speed * dt;
-  if (!collides(nx, p.y)) p.x = nx;
-  const ny = p.y + dy * speed * dt;
-  if (!collides(p.x, ny)) p.y = ny;
-  if (dx || dy) { p.faceX = dx || p.faceX; p.faceY = dy; }
-  p.moving = Boolean(dx || dy);
-}
+function update(dt, t) {
+  G.particles = G.particles.filter(p => (p.life -= dt) > 0);
+  G.particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 3.2 * dt; });
+  if (G.msgT > 0) G.msgT -= dt;
+  if (G.state !== 'play' || G.frozen) return;
+  G.time += dt;
+  G.daylight -= dt * 0.42;                       // dusk is always coming
+  G.portalCd -= dt; G.lockedCd -= dt;
+  G.player.invuln -= dt;
+  G.chirpT -= dt;
+  if (G.chirpT < 0) { Audio8.chirp(); G.chirpT = 3 + Math.random() * 6; }
+  if (G.daylight <= 0) { G.daylight = 0; G.state = 'over'; Audio8.sting(); return; }
 
-function playerTile() {
-  return [Math.floor(g.player.x), Math.floor(g.player.y)];
-}
-
-function checkPickups() {
-  const [tx, ty] = playerTile();
-  const k = key(tx, ty);
-  if (g.level.embers.has(k)) {
-    g.level.embers.delete(k);
-    g.embersGot++;
-    g.score += SCORE.ember;
-    sound.ember();
-    burst(g.player.x, g.player.y, '#ffb454', 12, 1.8);
+  // --- movement: keys, or follow a click-to-walk path
+  let mx = 0, my = 0;
+  if (keys.has('arrowleft') || keys.has('a')) mx -= 1;
+  if (keys.has('arrowright') || keys.has('d')) mx += 1;
+  if (keys.has('arrowup') || keys.has('w')) my -= 1;
+  if (keys.has('arrowdown') || keys.has('s')) my += 1;
+  if (mx || my) clickPath = null;
+  else if (clickPath && clickPath.length) {
+    const wp = clickPath[0];
+    const dx = wp.x - G.player.x, dy = wp.y - G.player.y;
+    if (Math.hypot(dx, dy) < 0.09) clickPath.shift();
+    else { mx = dx; my = dy; }
   }
-  if (g.level.flasks.has(k)) {
-    g.level.flasks.delete(k);
-    g.oil = Math.min(g.oilMax, g.oil + OIL_FLASK);
-    sound.flask();
-    say('Oil flask — the flame stands taller. +' + OIL_FLASK + 's');
-    burst(g.player.x, g.player.y, '#39c2d7', 14, 1.8);
-  }
-  const [kx, ky] = g.level.keyTile;
-  if (!g.hasKey && !g.gateOpen && tx === kx && ty === ky) {
-    g.hasKey = true;
-    g.score += SCORE.key;
-    sound.keyPickup();
-    say('Brass key in hand — now the EXIT gate will open.', 4);
-    burst(g.player.x, g.player.y, '#ffd166', 24, 2.6);
-  }
-  const [ex, ey] = g.level.exit;
-  const distExit = Math.hypot(g.player.x - (ex + 0.5), g.player.y - (ey + 0.5));
-  if (!g.gateOpen && distExit < 1.25) {
-    if (g.hasKey) {
-      g.gateOpen = true;
-      g.hasKey = false;
-      g.score += SCORE.gate;
-      sound.gateOpen();
-      say('The gate swings open — down the EXIT stairs!', 4);
-      burst(ex + 0.5, ey + 0.5, '#ffd166', 30, 3);
-    } else if (performance.now() - g.gateHintAt > 5000) {
-      g.gateHintAt = performance.now();
-      say('Locked. The brass key hides in a far dead end — follow the map.', 3.6);
+  const dashing = (keys.has('shift')) && G.stamina > 1 && (mx || my);
+  G.stamina = Math.max(0, Math.min(100, G.stamina + (dashing ? -34 : 26) * dt));
+  const len = Math.hypot(mx, my);
+  G.player.moving = len > 0;
+  if (len > 0) {
+    mx /= len; my /= len;
+    if (Math.abs(mx) > Math.abs(my)) G.player.dir = [Math.sign(mx), 0];
+    else G.player.dir = [0, Math.sign(my)];
+    if (mx) G.player.face = Math.sign(mx);
+    const speed = dashing ? 8.6 : 5.3;
+    const ox = G.player.x, oy = G.player.y;
+    moveActor(G.player, mx * speed * dt, my * speed * dt);
+    if (dashing && Math.random() < 0.5) burst(G.player.x, G.player.y + 0.3, 'rgba(255,240,200,0.9)', 1, 0.7);
+    const tile = Math.round(G.player.x) + ',' + Math.round(G.player.y);
+    if (tile !== lastTile) {
+      lastTile = tile; G.steps++;
+      if (G.steps % 2 === 0) Audio8.step();
+      markExplored(3.4);
     }
+    if (G.player.x === ox && G.player.y === oy) clickPath = null;
   }
-  if (g.gateOpen && tx === ex && ty === ey) {
-    g.score += SCORE.depth;
-    if (g.depth >= FINAL_DEPTH) {
-      burst(g.player.x, g.player.y, '#ffe9a3', 60, 4);
-      finishRun(true);
-    } else {
-      sound.depthClear();
-      const cleared = g.depth;
-      loadDepth(g.depth + 1);
-      say('Depth ' + cleared + ' cleared! Depth ' + g.depth + ' — ' +
-        g.level.spec.name + '. Fresh oil, new key.', 4.2);
-    }
-  }
-}
 
-function updateSentinels(dt) {
-  const p = g.player;
-  for (const s of g.level.sentinels) {
-    const distP = Math.hypot(p.x - s.x, p.y - s.y);
-    const wasChasing = s.mode === 'chase';
-    s.mode = distP < 6.2 ? 'chase' : 'patrol';
-    if (s.mode === 'chase' && !wasChasing) sound.alert();
-    s.repath -= dt;
-    if (s.repath <= 0 || !s.path || s.pathIndex >= s.path.length) {
-      s.repath = s.mode === 'chase' ? 0.45 : 1.6;
+  // --- sentries patrol, then chase when you stray close
+  const ptx = Math.round(G.player.x), pty = Math.round(G.player.y);
+  for (const sn of G.sentries) {
+    sn.repath -= dt;
+    const distP = Math.hypot(sn.x - G.player.x, sn.y - G.player.y);
+    sn.alert = distP < 6.5;
+    if (sn.repath <= 0 || !sn.path || !sn.path.length) {
+      sn.repath = 0.55;
       let target;
-      if (s.mode === 'chase') {
-        target = playerTile();
-      } else {
-        target = s.home;
-        for (let tries = 0; tries < 12; tries++) {
-          const tx = s.home[0] + Math.floor(Math.random() * 13) - 6;
-          const ty = s.home[1] + Math.floor(Math.random() * 13) - 6;
-          if (isFloor(g.level.grid, tx, ty)) { target = [tx, ty]; break; }
-        }
-      }
-      s.path = findPath(g.level.grid, Math.floor(s.x), Math.floor(s.y), target[0], target[1]);
-      s.pathIndex = s.path && s.path.length > 1 ? 1 : 0;
-    }
-    if (s.path && s.pathIndex < s.path.length) {
-      const [tx, ty] = s.path[s.pathIndex];
-      const dx = tx + 0.5 - s.x, dy = ty + 0.5 - s.y;
-      const d = Math.hypot(dx, dy);
-      if (d < 0.08) s.pathIndex++;
+      if (sn.alert) target = { x: ptx, y: pty };
       else {
-        const step = Math.min(d, s.speed * dt);
-        s.x += dx / d * step;
-        s.y += dy / d * step;
+        const floors = [];
+        for (let i = 0; i < 24; i++) {
+          const fx = 1 + ((Math.random() * (G.maze.W - 2)) | 0);
+          const fy = 1 + ((Math.random() * (G.maze.H - 2)) | 0);
+          if (G.maze.grid[fy][fx] === TILE.FLOOR) floors.push({ x: fx, y: fy });
+        }
+        target = floors[0] || { x: Math.round(sn.x), y: Math.round(sn.y) };
+      }
+      sn.path = findPath(G.maze.grid, G.maze.W, G.maze.H, Math.round(sn.x), Math.round(sn.y), target.x, target.y) || [];
+    }
+    if (sn.path && sn.path.length) {
+      const wp = sn.path[0];
+      const dx = wp.x - sn.x, dy = wp.y - sn.y, d = Math.hypot(dx, dy);
+      if (d < 0.08) sn.path.shift();
+      else {
+        const sp = (sn.kind === 'fox' ? 3.05 : 2.65) * (sn.alert ? 1.18 : 0.8);
+        sn.x += dx / d * sp * dt; sn.y += dy / d * sp * dt;
+        if (Math.abs(dx) > 0.05) sn.face = Math.sign(dx);
       }
     }
-    if (distP < 0.55 && p.invuln <= 0 && g.screen === 'play') {
-      g.hearts--;
-      p.invuln = 2.2;
-      g.shake = 14;
-      sound.hurt();
-      burst(p.x, p.y, '#ff6b6b', 22, 3);
-      s.x = s.home[0] + 0.5;
-      s.y = s.home[1] + 0.5;
-      s.path = null;
-      if (g.hearts <= 0) finishRun(false, 'The sentinels took the last of the light.');
-      else say('Caught! ' + g.hearts + (g.hearts === 1 ? ' heart' : ' hearts') + ' left.', 3);
+    if (distP < 0.58 && G.player.invuln <= 0) {
+      G.hearts--; G.player.invuln = 2.2; Audio8.sting();
+      burst(G.player.x, G.player.y, '#e63950', 16, 3);
+      say(sn.kind === 'fox' ? 'The fox nipped you! −1 heart' : 'Stung! −1 heart');
+      const away = Math.atan2(G.player.y - sn.y, G.player.x - sn.x);
+      moveActor(G.player, Math.cos(away) * 1.1, Math.sin(away) * 1.1);
+      if (G.hearts <= 0) { G.state = 'over'; return; }
+    }
+  }
+
+  // --- pickups, key, portals, exit
+  const near = p => Math.hypot(p.x - G.player.x, p.y - G.player.y) < 0.62;
+  for (const sd of G.maze.seeds) if (!sd.got && near(sd)) {
+    sd.got = true; G.seedsGot++; G.score += SCORE.seed; Audio8.seed();
+    burst(sd.x, sd.y, '#ffcf3e', 14, 2.6); say('Sun-seed! +' + SCORE.seed);
+  }
+  for (const o of G.maze.oils) if (!o.got && near(o)) {
+    o.got = true; G.daylight = Math.min(100, G.daylight + 38); G.score += SCORE.oil; Audio8.oil();
+    burst(o.x, o.y, '#7cc4ff', 12, 2.2); say('Sun-flask: daylight restored');
+  }
+  for (const sp of G.maze.shearPickups) if (!sp.got && near(sp)) {
+    sp.got = true; G.shears += 2; Audio8.key();
+    burst(sp.x, sp.y, '#ffb37a', 12, 2.2); say('Hedge shears +2 — press X facing a hedge');
+  }
+  if (!G.hasKey && near(G.maze.key)) {
+    G.hasKey = true; G.score += SCORE.key; Audio8.key();
+    burst(G.maze.key.x, G.maze.key.y, '#ffe27a', 24, 3.4);
+    say('Brass KEY found! The EXIT arch is open');
+  }
+  if (G.portalCd <= 0) for (const pair of G.maze.portalPairs) for (let i = 0; i < 2; i++) {
+    if (Math.hypot(pair[i].x - G.player.x, pair[i].y - G.player.y) < 0.45) {
+      const dest = pair[1 - i];
+      burst(G.player.x, G.player.y, '#7ce7ff', 18, 3);
+      G.player.x = dest.x; G.player.y = dest.y; G.portalCd = 1.4; clickPath = null;
+      markExplored(3.4); Audio8.portal(); say('Whoosh — portal!');
+      burst(dest.x, dest.y, '#ff9ed2', 18, 3);
+    }
+  }
+  if (near(G.maze.exit)) {
+    if (G.hasKey) {
+      const bonus = SCORE.level + G.hearts * SCORE.heart + Math.round(G.daylight) * SCORE.timeBonusPerSec;
+      G.score += bonus;
+      if (G.level >= LEVELS.length - 1) { G.state = 'win'; Audio8.win(); confetti(); }
+      else { G.state = 'clear'; Audio8.clear(); confetti(); }
+      say('Level bonus +' + bonus);
+    } else if (G.lockedCd <= 0) {
+      G.lockedCd = 2.4; Audio8.locked();
+      say('Locked! Find the brass KEY first');
     }
   }
 }
-
-function update(dt) {
-  if (g.screen !== 'play' || g.paused || g.help || g.staged) return;
-  g.time += dt;
-  const dashing = g.keys.has('shift');
-  g.oil -= dt * (dashing ? 1 + DASH_OIL_COST : 1);
-  if (g.oil <= 0) {
-    g.oil = 0;
-    finishRun(false, 'The oil ran dry on depth ' + g.depth + '. Flasks are worth the detour.');
-    return;
-  }
-  if (g.player.invuln > 0) g.player.invuln -= dt;
-  if (g.shake > 0) g.shake = Math.max(0, g.shake - dt * 40);
-
-  let dx = 0, dy = 0;
-  if (g.keys.has('left')) dx -= 1;
-  if (g.keys.has('right')) dx += 1;
-  if (g.keys.has('up')) dy -= 1;
-  if (g.keys.has('down')) dy += 1;
-  const speed = dashing ? DASH_SPEED : PLAYER_SPEED;
-  if (dx || dy) {
-    g.moveTarget = null;
-    g.movePath = null;
-    const len = Math.hypot(dx, dy);
-    movePlayer(dx / len, dy / len, dt, speed);
-  } else if (g.movePath && g.movePath.length) {
-    const [tx, ty] = g.movePath[0];
-    const ddx = tx + 0.5 - g.player.x, ddy = ty + 0.5 - g.player.y;
-    const d = Math.hypot(ddx, ddy);
-    if (d < 0.09) {
-      g.movePath.shift();
-      if (!g.movePath.length) g.moveTarget = null;
-    } else {
-      movePlayer(ddx / d, ddy / d, dt, speed);
-    }
-  } else {
-    g.player.moving = false;
-  }
-
-  if (g.player.moving) {
-    g.stepTimer -= dt;
-    if (g.stepTimer <= 0) { g.stepTimer = dashing ? 0.16 : 0.24; sound.step(); }
-    if (dashing && Math.random() < 0.5) {
-      g.particles.push({
-        x: g.player.x, y: g.player.y, vx: -g.player.faceX, vy: 0.4,
-        life: 0.35, maxLife: 0.35, color: '#ffd166', size: 0.07,
-      });
-    }
-  }
-
-  exploreAround(g.player.x, g.player.y);
-  checkPickups();
-  if (g.screen === 'play') updateSentinels(dt);
+function confetti() {
+  const colors = ['#e63950', '#f4b41a', '#2f9e44', '#0e7c86', '#c084fc', '#ff8fb2'];
+  for (let i = 0; i < 130; i++) G.particles.push({
+    x: Math.random() * G.maze.W, y: Math.random() * G.maze.H * 0.55,
+    vx: (Math.random() - 0.5) * 1.4, vy: 0.4 + Math.random() * 1.1,
+    life: 2.4 + Math.random() * 1.6, max: 4, r: 2.5 + Math.random() * 3.5,
+    color: colors[i % colors.length],
+  });
 }
-
-function updateParticles(dt) {
-  for (const pt of g.particles) {
-    pt.life -= dt;
-    pt.x += pt.vx * dt;
-    pt.y += pt.vy * dt;
-    pt.vy += 1.6 * dt;
+function snipHedge() {
+  if (G.state !== 'play') return;
+  const tx = Math.round(G.player.x) + G.player.dir[0];
+  const ty = Math.round(G.player.y) + G.player.dir[1];
+  if (G.shears <= 0) { say('No shears left!'); Audio8.locked(); return; }
+  if (tx <= 0 || ty <= 0 || tx >= G.maze.W - 1 || ty >= G.maze.H - 1 || G.maze.grid[ty][tx] !== TILE.WALL) {
+    say('Face a hedge to snip a shortcut'); return;
   }
-  g.particles = g.particles.filter((pt) => pt.life > 0);
+  G.maze.grid[ty][tx] = TILE.FLOOR; G.shears--; Audio8.snip();
+  burst(tx, ty, '#6fbf5e', 22, 3);
+  G.explored.add(tx + ',' + ty);
+  say('Snip! Shortcut cut through the hedge');
 }
-
-const KEYMAP = {
-  ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
-  ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
-  ShiftLeft: 'shift', ShiftRight: 'shift',
-};
-
-window.addEventListener('keydown', (e) => {
-  sound.ensure();
-  if (KEYMAP[e.code]) {
-    g.keys.add(KEYMAP[e.code]);
-    if (e.code.startsWith('Arrow')) e.preventDefault();
-    return;
+function startRun() { setupLevel(0, false); G.state = 'play'; say('Find the brass KEY!'); }
+function advance() {
+  if (G.state === 'title' || G.state === 'over' || G.state === 'win') startRun();
+  else if (G.state === 'clear') { setupLevel(G.level + 1, true); G.state = 'play'; say(LEVELS[G.level].name + ' — find the KEY'); }
+}
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+  Audio8.ensure();
+  keys.add(k);
+  if (k === 'enter' || k === ' ') advance();
+  else if (k === 'x') snipHedge();
+  else if (k === 'c' && G.state === 'play') {
+    const tile = Math.round(G.player.x) + ',' + Math.round(G.player.y);
+    if (G.chalk.has(tile)) G.chalk.delete(tile);
+    else { G.chalk.add(tile); G.score += SCORE.chalk; }
+    Audio8.chalk();
   }
-  if (e.code === 'KeyM') { g.muted = sound.toggleMute(); say(g.muted ? 'Muted.' : 'Sound on.'); }
-  if (e.code === 'KeyH') g.help = !g.help;
-  if (e.code === 'KeyP' && g.screen === 'play') g.paused = !g.paused;
-  if (e.code === 'KeyC' && g.screen === 'play') {
-    const [tx, ty] = playerTile();
-    const k = key(tx, ty);
-    if (g.chalk.has(k)) g.chalk.delete(k);
-    else { g.chalk.add(k); sound.chalk(); say('Chalk mark dropped — tried this way.'); }
-  }
-  if (e.code === 'Enter' || e.code === 'Space') {
-    if (g.screen === 'title' || g.screen === 'win' || g.screen === 'lose') {
-      startRun(dailySeed(), dailySeed());
-    }
-  }
-  if (e.code === 'KeyR' && g.screen === 'play') startRun(g.seedText, g.seedLabel);
+  else if (k === 'p' && (G.state === 'play' || G.state === 'pause')) G.state = G.state === 'play' ? 'pause' : 'play';
+  else if (k === 'h') G.state = G.state === 'help' ? 'play' : 'help';
+  else if (k === 'm') { Audio8.muted = !Audio8.muted; say(Audio8.muted ? 'Sound off' : 'Sound on'); }
+  else if (k === 'r' && G.state === 'play') { const sc = G.score; setupLevel(G.level, true); G.score = sc; say('Level restarted'); }
 });
-window.addEventListener('keyup', (e) => {
-  if (KEYMAP[e.code]) g.keys.delete(KEYMAP[e.code]);
-});
-
-function canvasPos(e) {
+addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+canvas.addEventListener('pointerdown', e => {
+  Audio8.ensure();
+  if (G.state !== 'play') { advance(); return; }
   const rect = canvas.getBoundingClientRect();
-  return [
-    (e.clientX - rect.left) * VIEW_W / rect.width,
-    (e.clientY - rect.top) * VIEW_H / rect.height,
-  ];
-}
-
-canvas.addEventListener('mousemove', (e) => {
-  const [mx, my] = canvasPos(e);
-  const hit = buttonRects(g).find((b) => mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h);
-  g.hoverButton = hit ? hit.id : null;
-  canvas.style.cursor = hit || (g.screen === 'play' && mx < PLAY_W) ? 'pointer' : 'default';
+  const px = (e.clientX - rect.left) * VIEW_W / rect.width;
+  const py = (e.clientY - rect.top) * VIEW_H / rect.height;
+  const v = mazeView(G);
+  const tx = Math.floor((px - v.ox) / v.ts), ty = Math.floor((py - v.oy) / v.ts);
+  if (tx < 0 || ty < 0 || tx >= G.maze.W || ty >= G.maze.H) return;
+  const dest = G.maze.grid[ty][tx] === TILE.FLOOR ? { x: tx, y: ty } : nearestFloor(tx, ty);
+  clickPath = findPath(G.maze.grid, G.maze.W, G.maze.H,
+    Math.round(G.player.x), Math.round(G.player.y), dest.x, dest.y);
 });
 
-canvas.addEventListener('click', (e) => {
-  sound.ensure();
-  const [mx, my] = canvasPos(e);
-  if (g.help) { g.help = false; return; }
-  const hit = buttonRects(g).find((b) => mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h);
-  if (hit) {
-    sound.click();
-    if (hit.id === 'daily') startRun(dailySeed(), dailySeed());
-    else if (hit.id === 'random') { const s = randomSeed(); startRun(s, s); }
-    else if (hit.id === 'help') g.help = true;
+// Deterministic showcase states for screenshots (?shot=cover|title|deep|win).
+function stageShot(kind) {
+  G.frozen = true;
+  if (kind === 'title') {
+    setupLevel(2, false); G.state = 'title';
+    for (let y = 0; y < G.maze.H; y++) for (let x = 0; x < G.maze.W; x++) G.explored.add(x + ',' + y);
+    G.score = 0; G.time = 0; G.steps = 0; G.seedsGot = 0; G.shears = 2; G.daylight = 100;
     return;
   }
-  if (g.screen !== 'play' || g.paused || mx >= PLAY_W) return;
-  const { tile, ox, oy } = layout(g);
-  const tx = Math.floor((mx - ox) / tile), ty = Math.floor((my - oy) / tile);
-  if (!isFloor(g.level.grid, tx, ty)) return;
-  const [px, py] = playerTile();
-  const path = findPath(g.level.grid, px, py, tx, ty);
-  if (path && path.length > 1) {
-    g.movePath = path.slice(1);
-    g.moveTarget = [tx, ty];
-  }
-});
-
-// Screenshot staging (?shot=cover|title|deep|win): deterministic mid-run
-// states so the maker's screenshots show the game exactly as it plays —
-// maze, brass key, EXIT beacon, map filling in, timer and score.
-function stageShot(name) {
-  g.staged = true;
-  g.seedText = params.get('seed') || 'lantern-deep';
-  g.seedLabel = g.seedText;
-  if (name === 'title') {
-    loadDepth(1);
-    for (let y = 0; y < g.level.rows; y++)
-      for (let x = 0; x < g.level.cols; x++) g.explored.add(key(x, y));
-    g.screen = 'title';
-    g.best = Math.max(g.best, 3860);
+  if (kind === 'deep') {
+    setupLevel(6, false); G.state = 'play';
+    const spot = nearestFloor(G.maze.W * 0.38, G.maze.H * 0.58);
+    G.player.x = spot.x; G.player.y = spot.y; G.player.face = 1; G.player.moving = true;
+    for (let y = 0; y < G.maze.H; y++) for (let x = 0; x < G.maze.W; x++)
+      if (!(x > G.maze.W * 0.72 && y < G.maze.H * 0.34)) G.explored.add(x + ',' + y);
+    G.hasKey = true; G.score = 28450; G.time = 312; G.steps = 486;
+    G.seedsGot = 9; G.maze.seeds.slice(0, 9).forEach(s => s.got = true);
+    G.shears = 2; G.daylight = 58; G.hearts = 3;
+    say('KEY found — EXIT arch is OPEN!');
     return;
   }
-  if (name === 'win') {
-    loadDepth(FINAL_DEPTH);
-    for (let y = 0; y < g.level.rows; y++)
-      for (let x = 0; x < g.level.cols; x++) g.explored.add(key(x, y));
-    g.screen = 'win';
-    g.score = 6210;
-    g.embersGot = 41;
-    g.time = 754;
-    g.hearts = 2;
-    g.newBest = true;
-    g.result = { depth: 8, embers: 41, time: 754, oilBonus: 310, heartBonus: 500, speedBonus: 292 };
+  if (kind === 'win') {
+    setupLevel(7, false); G.state = 'win';
+    for (let y = 0; y < G.maze.H; y++) for (let x = 0; x < G.maze.W; x++) G.explored.add(x + ',' + y);
+    const spot = nearestFloor(G.maze.W * 0.5, G.maze.H * 0.5);
+    G.player.x = spot.x; G.player.y = spot.y;
+    G.hasKey = true; G.score = 41280; G.time = 1247; G.steps = 1932;
+    G.seedsGot = G.maze.seeds.length; G.maze.seeds.forEach(s => s.got = true);
+    G.shears = 1; G.daylight = 68; G.hearts = 3;
+    confetti();
     return;
   }
-  const deep = name === 'deep';
-  loadDepth(deep ? 6 : 3);
-  g.screen = 'play';
-  const route = g.level.keyRoute;
-  const upto = Math.floor(route.length * (deep ? 0.82 : 0.58));
-  for (let i = 0; i <= upto && i < route.length; i++) {
-    exploreAround(route[i][0] + 0.5, route[i][1] + 0.5);
-  }
-  const sol = g.level.solution;
-  for (let i = 0; i < Math.floor(sol.length * 0.4); i++) {
-    exploreAround(sol[i][0] + 0.5, sol[i][1] + 0.5);
-  }
-  const spot = route[Math.min(upto, route.length - 1)];
-  g.player.x = spot[0] + 0.5;
-  g.player.y = spot[1] + 0.5;
-  g.player.faceX = 1;
-  const chalkSpot = route[Math.floor(route.length * 0.3)];
-  g.chalk.add(key(chalkSpot[0], chalkSpot[1]));
-  if (g.level.sentinels.length) {
-    const s = g.level.sentinels[0];
-    const near = sol[Math.min(sol.length - 1, Math.floor(sol.length * 0.62))];
-    s.x = near[0] + 0.5;
-    s.y = near[1] + 0.5;
-    s.mode = 'patrol';
-  }
-  if (deep) {
-    g.hasKey = true;
-    g.score = 3860; g.embersGot = 23; g.time = 412; g.oil = 57; g.hearts = 2;
-    say('Brass key in hand — the EXIT gate will open now.', 999);
-  } else {
-    g.score = 2480; g.embersGot = 14; g.time = 157; g.oil = 79; g.hearts = 3;
-    say('Find the brass key 🗝 — the gate guards the EXIT stairs.', 999);
-  }
+  // cover: mid-run in Sunseed Court, map mostly filled, everything on show
+  setupLevel(2, false); G.state = 'play';
+  const spot = nearestFloor(G.maze.W * 0.44, G.maze.H * 0.56);
+  G.player.x = spot.x; G.player.y = spot.y; G.player.face = 1; G.player.moving = true;
+  for (let y = 0; y < G.maze.H; y++) for (let x = 0; x < G.maze.W; x++)
+    if (!(x < 4 && y < 4)) G.explored.add(x + ',' + y);
+  const trail = findPath(G.maze.grid, G.maze.W, G.maze.H,
+    G.maze.start.x, G.maze.start.y, spot.x, spot.y) || [];
+  trail.forEach((p, i) => { if (i % 4 === 2) G.chalk.add(p.x + ',' + p.y); });
+  G.score = 12480; G.time = 107; G.steps = 238;
+  G.seedsGot = 5; G.maze.seeds.slice(0, 5).forEach(s => s.got = true);
+  G.shears = 2; G.daylight = 72; G.hearts = 3;
+  G.sentries.forEach((sn, i) => { sn.alert = i === 0; });
+  say('Hornets patrol the Sunseed Court!');
 }
 
+setupLevel(0, false);
 const shot = params.get('shot');
-if (shot) {
-  stageShot(shot);
-} else {
-  loadDepth(1);
-  exploreAround(g.player.x, g.player.y, 7);
-  g.screen = 'title';
-}
-
+if (shot) stageShot(shot);
 let last = performance.now();
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
-  last = now;
-  update(dt);
-  updateParticles(dt);
-  drawGame(ctx, g, now);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  update(dt, now / 1000);
+  ctx.clearRect(0, 0, VIEW_W, VIEW_H);
+  drawGame(ctx, G, now / 1000);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

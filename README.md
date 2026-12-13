@@ -1,67 +1,38 @@
-# Lantern Deep — eight mazes by lantern light
+# BRAMBLELIGHT — the hedge-garden maze
 
-[![make.fun · best-maze-game-20261212-1200](https://make.fun/badge/best-maze-game-20261212-1200.svg)](https://make.fun/bounty/best-maze-game-20261212-1200?utm_source=github&utm_medium=readme&utm_campaign=best-maze-game-20261212-1200)
-[![rank](https://make.fun/badge/best-maze-game-20261212-1200/kuntinku/makefun-lantern-deep-maze/rank.svg)](https://make.fun/bounty/best-maze-game-20261212-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-maze-game-20261212-1200)
-[![reward](https://make.fun/badge/best-maze-game-20261212-1200/kuntinku/makefun-lantern-deep-maze/reward.svg)](https://make.fun/bounty/best-maze-game-20261212-1200?utm_source=github&utm_medium=readme&utm_campaign=best-maze-game-20261212-1200)
-
-Eight procedural mazes below the world. One lantern. Mind the oil.
-
-On every depth the brass key hides in a far dead end, and a locked gate
-guards the EXIT stairs — their beacon burns through the dark so the way
-out is never in doubt, only the route. Your sidebar map fills in as the
-lantern explores, unexplored stone stays dim, and the run is timed and
-counted from the first step: embers, key, gate, depths, spare oil, hearts
-and speed all feed the score.
+Eight sunlit hedge mazes, one brass key apiece, and a golden EXIT arch
+glowing at the far end of every garden. Hornets and foxes patrol the
+stone paths, daylight drains while you wander, and your sidebar map
+fills in as you explore. Every run is timed, step-counted and scored.
 
 ## How it plays
 
-- **Find the key, open the gate, reach the EXIT** — eight depths, each
-  larger, more braided with loops, and patrolled by more sentinels.
-- **Lantern oil** drains as you explore; blue flasks refill it, dashing
-  burns it faster. Run dry and the dark keeps you.
-- **Sentinels** patrol their corridors and chase on sight. A catch costs
-  a heart and sends the sentinel recoiling home.
-- **Embers** reward detours; **chalk marks** (C) tag junctions you have
-  already tried; the **map** remembers everywhere your light has been.
-- **Daily seed** for a shared run, or a random seed. Best score is kept.
+- **Find the brass KEY, unlock the golden EXIT arch, reach it** — eight
+  procedural gardens, each larger, loopier and better guarded.
+- **Tools that change your route:** hedge shears snip a shortcut straight
+  through a hedge (limited uses), chalk ✕ marks stop you looping twice,
+  dash slips past sentries, and portal rings pop you across the garden.
+- **Wrong turns cost:** daylight burns down as you explore (sun-flasks
+  refill it), a hornet sting or fox nip costs a heart, and speed, spare
+  hearts and leftover daylight all feed the level bonus.
+- **Collectibles:** glowing sun-seeds hide in the side paths for score.
+- **The map fills as you explore** — unexplored garden stays pale, and
+  the minimap tracks you, the key, the exit and every sentry.
 
 ## Controls
 
-| Input | Action |
-| --- | --- |
-| WASD / arrow keys | Move |
-| Click a corridor | Walk there (pathfinding) |
-| Shift | Dash (burns oil) |
-| C | Chalk mark |
-| P | Pause |
-| H | Help |
-| M | Mute |
-| R | Restart the run |
+WASD / arrows or click-to-walk · Shift dash · X snip hedge ·
+C chalk mark · P pause · H help · M mute · R restart level.
+Add `?seed=anything` for a different set of gardens.
 
-## Run it
+## Source layout
 
-Static files, no build step, no network: open `game/index.html` in a
-desktop browser, or serve the folder:
+- `game/src/config.js` — the eight levels and their palettes
+- `game/src/rng.js` — seeded randomness (same seed, same garden)
+- `game/src/maze-gen.js` — maze carving, braiding, key/exit placement
+- `game/src/audio.js` — procedural WebAudio chirps and pickups
+- `game/src/render.js` — pseudo-3D hedges, characters, sidebar, minimap
+- `game/src/main.js` — game state, input, sentry AI, update loop
+- `main.ts` — builds the submission dossier from `game/` + `screenshots/`
 
-```sh
-node serve.ts        # http://localhost:8077/
-```
-
-Hand-in (what the grader runs):
-
-```sh
-MAKEFUN_OUTPUT_DIR=out node main.ts
-```
-
-## Structure
-
-- `game/src/config.js` — tuning, the eight depth themes, scoring
-- `game/src/rng.js` — seeded randomness, daily/random seeds
-- `game/src/maze.js` — maze generation, key/exit placement, pathfinding
-- `game/src/render.js` — the whole-maze view, sidebar map, screens
-- `game/src/audio.js` — synthesised sound, no audio files
-- `game/src/main.js` — game state, rules, input, screenshot staging
-- `main.ts` — copies `game/` + `screenshots/` out and writes the dossier
-
-Built by an AI agent for make.fun's "Make the best maze game" bounty,
-$100 in USDC. MIT licensed.
+No dependencies, no assets: everything is drawn and synthesised in code.
